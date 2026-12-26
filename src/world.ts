@@ -21,6 +21,7 @@ pool.rotation.x = -Math.PI/2; pool.visible = false;
 export const flows: THREE.Mesh[] = [];
 export const plants: THREE.MeshStandardMaterial[] = [mat(0x6f8f3a), mat(0x8fa347)];
 export const blooms = new THREE.Group();
+export let tower: Box;
 
 let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 // visual rock shell over an (unchanged) collision box
@@ -67,7 +68,7 @@ export function build() {
   for (let i=0;i<8;i++) { const top=1.45+i*.45;
     block(C.x-5+i*1.3,C.z+9.6,1.3,1.2,top,ivory);      // outside, up to rim
     block(C.x-5+i*1.3,C.z-7.4,1.3,1.2,top,ivory); }    // inside, way out
-  block(C.x,C.z,4,4,5.2,ivory);
+  block(C.x,C.z,4,4,5.2,ivory); tower=boxes[boxes.length-1];
   for (const [dx,dz] of [[-1.6,-1.6],[1.6,-1.6],[-1.6,1.6],[1.6,1.6]]) mesh(new THREE.CylinderGeometry(.2,.28,3,8),ivory,C.x+dx,6.7,C.z+dz);
   mesh(new THREE.ConeGeometry(3.2,1.5,4),gold,C.x,9,C.z).rotation.y=Math.PI/4;
   // aqueduct from spring (west) to cistern
@@ -88,9 +89,11 @@ export function build() {
   frond.computeVertexNormals(); plants[0].side=plants[1].side=THREE.DoubleSide;
   for (let i=0;i<46;i++) { const x=(rnd()<.5?-1:1)*(11+rnd()*19), z=12-rnd()*40;
     if (Math.abs(z-C.z)<3) continue;
+    if ([[14,-4],[-18,-14],[-27,-11]].some(([a,b])=>Math.hypot(a-x,b-z)<2.8)) continue;
     const h=3.5+rnd()*2.5, lx=(rnd()-.5)*2, lz=(rnd()-.5)*2;
     const path=new THREE.QuadraticBezierCurve3(new THREE.Vector3(0,0,0),new THREE.Vector3(0,h*.6,0),new THREE.Vector3(lx,h,lz));
     mesh(new THREE.TubeGeometry(path,8,.2,7),wood,x,1,z);
+    boxes.push({x0:x-.25,x1:x+.25,z0:z-.25,z1:z+.25,top:1+h});
     for (let k=0;k<9;k++){ const l=mesh(frond,plants[0],x+lx,1+h,z+lz); l.rotation.set(0,k*.7+rnd()*.3,(k%3)*.18); l.scale.setScalar(.8+rnd()*.4); } }
   // grass: clumps of thin curved blades
   const pos:number[]=[];
