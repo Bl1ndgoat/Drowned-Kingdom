@@ -74,6 +74,17 @@ export function animate(t:number){
   foam.children.forEach((f,i)=>{const k=(t*.8+i/8)%1; f.position.set(-7.7+reach+Math.cos(i*2.4)*k*.8,Math.sin(k*3.14)*.3,C.z+Math.sin(i*2.4)*k*.9); f.scale.setScalar(1-k*.7);});
 }
 
+// draw repeated scenery (fronds, flowers, rubble) as one instanced object per shape
+function batch(parent:THREE.Object3D){
+  const groups=new Map<string,THREE.Mesh[]>();
+  for(const o of parent.children) if(o instanceof THREE.Mesh&&!(o instanceof THREE.InstancedMesh)){
+    const key=o.geometry.uuid+(o.material as THREE.Material).uuid; groups.set(key,[...(groups.get(key)||[]),o]);}
+  for(const list of groups.values()){ if(list.length<4)continue;
+    const inst=new THREE.InstancedMesh(list[0].geometry,list[0].material,list.length);
+    inst.castShadow=list[0].castShadow; inst.receiveShadow=true;
+    list.forEach((o,i)=>{o.updateMatrix(); inst.setMatrixAt(i,o.matrix); parent.remove(o);}); parent.add(inst); }
+}
+
 export function build() {
   sea.material=wet(seaTex,.85); pool.material=wet(poolTex,.78); pool.geometry=new THREE.PlaneGeometry(16,16,40,40);
   sky(); scene.fog = new THREE.Fog(0xf0dfb8,60,200);
@@ -88,7 +99,8 @@ export function build() {
   g.setAttribute('color', new THREE.Float32BufferAttribute(col,3)); g.computeVertexNormals();
   mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),0,0,0);
   // cliffs enclosing the cove
-  const cliff=(x:number,z:number,w:number,d:number,h:number)=>rock(block(x,z,w,d,h),w,h,d);
+  const cliff=(x:number,z:number,w:number,d:number,h:number)=>{rock(block(x,z,w,d,h),w,h,d);
+    const b=boxes[boxes.length-1]; b.x0-=.6; b.x1+=.6; b.z0-=.6; b.z1+=.6;};
   for (let i=-40;i<=40;i+=8) cliff(i,-36,9,6,9+Math.abs(Math.sin(i))*5);
   for (let z=-30;z<=30;z+=8) for (const x of [-34,34]) cliff(x,z,6,9,8+Math.abs(Math.cos(z))*4);
   // cistern walls, stairs and tower
@@ -161,5 +173,5 @@ export function build() {
       mesh(heart,yellow,x,1.015+h,z,blooms); }
     c++; }
   blooms.traverse(o=>o.castShadow=false);
-  blooms.visible=false; scene.add(blooms);
+  blooms.visible=false; scene.add(blooms); batch(scene); batch(blooms);
 }
