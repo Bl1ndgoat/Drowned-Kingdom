@@ -47,7 +47,29 @@ function sky() {
   scene.add(new THREE.Mesh(new THREE.SphereGeometry(400,32,16),m));
 }
 
+// painted ripple texture, tiled and scrolled to make water move
+function ripples(base:string,rx:number,ry:number){
+  const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d')!;
+  g.fillStyle=base; g.fillRect(0,0,256,256); g.lineCap='round';
+  for(let i=0;i<160;i++){const x=(i*97)%256,y=(i*57)%256,l=14+(i*13)%34;
+    g.strokeStyle=i%3?'rgba(210,255,250,.45)':'rgba(0,70,110,.35)'; g.lineWidth=1+i%3;
+    for(const dx of [-256,0,256]){g.beginPath();g.moveTo(x+dx,y);g.quadraticCurveTo(x+dx+l/2,y+((i%2)?6:-6),x+dx+l,y);g.stroke();}}
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(rx,ry); t.colorSpace=THREE.SRGBColorSpace; return t;
+}
+const wet=(map:THREE.Texture,opacity:number)=>new THREE.MeshStandardMaterial({map,transparent:true,opacity,roughness:.08,metalness:.25,emissive:0x06343c,side:THREE.DoubleSide});
+const flowTex=ripples('#2aa9bd',2,1), poolTex=ripples('#1b93aa',4,4), seaTex=ripples('#1ea9b0',90,90);
+const foam=new THREE.Group();
+export function animate(t:number){
+  flowTex.offset.x=-t*.7; poolTex.offset.set(t*.03,t*.05); seaTex.offset.set(t*.01,t*.02);
+  const p=pool.geometry.attributes.position;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i); p.setZ(i,Math.sin(x*1.3+t*2)*.05+Math.cos(y*1.7+t*1.6)*.05);}
+  p.needsUpdate=true; pool.geometry.computeVertexNormals();
+  foam.visible=flows[5]?.visible; foam.position.y=Math.max(pool.visible?pool.position.y:1,1)+.05;
+  foam.children.forEach((f,i)=>{const k=(t*.8+i/8)%1; f.position.set(-6.7+Math.cos(i*2.4)*k*.8,Math.sin(k*3.14)*.3,C.z+Math.sin(i*2.4)*k*.9); f.scale.setScalar(1-k*.7);});
+}
+
 export function build() {
+  sea.material=wet(seaTex,.85); pool.material=wet(poolTex,.78); pool.geometry=new THREE.PlaneGeometry(16,16,40,40);
   sky(); scene.fog = new THREE.Fog(0xf0dfb8,60,200);
   scene.add(new THREE.HemisphereLight(0xd6efff,0xa89a5c,1.6));
   const sun = new THREE.DirectionalLight(0xffd998,2.8); sun.position.set(25,40,20); sun.castShadow = true;
@@ -73,10 +95,18 @@ export function build() {
   mesh(new THREE.ConeGeometry(3.2,1.5,4),gold,C.x,9,C.z).rotation.y=Math.PI/4;
   // aqueduct from spring (west) to cistern
   for (let x=-30;x<=-10;x+=5) block(x,C.z,1,1.6,4.8);
-  const water = new THREE.MeshStandardMaterial({color:0x4fe0e0,emissive:0x0c4a50,roughness:.2});
-  for (let i=0;i<5;i++) { const x=-28.4+i*4.6; mesh(new THREE.BoxGeometry(4.6,.25,1.9),stone,x,5,C.z);
-    const f=mesh(new THREE.BoxGeometry(4.6,.15,1.2),water,x,5.2,C.z); f.visible=false; flows.push(f); }
-  const fall=mesh(new THREE.BoxGeometry(.4,4.2,1.2),water,-7.7,3,C.z); fall.visible=false; flows.push(fall);
+  const water=wet(flowTex,.85);
+  for (let i=0;i<5;i++) { const x=-28.4+i*4.6; mesh(new THREE.BoxGeometry(4.6,.25,1.95),stone,x,5,C.z);
+    for (const s of [-.85,.85]) { mesh(new THREE.BoxGeometry(4.6,.55,.25),stone,x,5.38,C.z+s); mesh(new THREE.BoxGeometry(4.6,.1,.36),ivory,x,5.7,C.z+s); }
+    const f=mesh(new THREE.BoxGeometry(4.6,.28,1.45),water,x,5.26,C.z); f.visible=false; f.castShadow=false; flows.push(f); }
+  mesh(new THREE.BoxGeometry(1,1.5,2.4),ivory,-31.2,5.5,C.z); // spring house closes the far end
+  const sheet=new THREE.PlaneGeometry(1,1,16,6), sp=sheet.attributes.position;
+  for(let i=0;i<sp.count;i++){const t=sp.getX(i)+.5, v=sp.getY(i); sp.setXYZ(i,-7.7+t*1.1,5.4-t*t*4.4,C.z+v*(1.45+t*.5));}
+  sheet.computeVertexNormals();
+  const fall=mesh(sheet,water,0,0,0); fall.visible=false; fall.castShadow=false; flows.push(fall);
+  const white=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0x557777,transparent:true,opacity:.7});
+  for(let i=0;i<8;i++) mesh(new THREE.SphereGeometry(.2,8,6),white,0,0,0,foam).castShadow=false;
+  foam.visible=false; scene.add(foam);
   // ruins: weathered pillars with capitals and fallen pieces
   for (let i=0;i<14;i++) { const x=(i%2?-1:1)*(13+(i*7)%15), z=12-(i*5)%34, h=2+(i%4), m=i%3?stone:ivory;
     if (Math.abs(z-C.z)<=3) continue;
