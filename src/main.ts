@@ -10,13 +10,27 @@ addEventListener('resize',resize); resize(); W.build();
 
 // wanderer
 const hero=new THREE.Group(); W.scene.add(hero);
-const cloth=new THREE.MeshStandardMaterial({color:0xc4573a}), skin=new THREE.MeshStandardMaterial({color:0xc98d65});
-W.mesh(new THREE.CapsuleGeometry(.28,.55,4,10),cloth,0,1.05,0,hero);
-W.mesh(new THREE.SphereGeometry(.23,16,12),skin,0,1.7,0,hero);
-W.mesh(new THREE.ConeGeometry(.42,.22,12),W.wood,0,1.93,0,hero);
-W.mesh(new THREE.BoxGeometry(.4,.5,.25),W.wood,0,1.1,-.32,hero);
-const limb=(x:number,y:number,m:THREE.Material)=>{const p=new THREE.Group();p.position.set(x,y,0);hero.add(p);W.mesh(new THREE.CapsuleGeometry(.1,.5,3,8),m,0,-.32,0,p);return p;};
-const legs=[limb(-.15,.72,W.wood),limb(.15,.72,W.wood)], arms=[limb(-.4,1.38,skin),limb(.4,1.38,skin)];
+const std=(c:number)=>new THREE.MeshStandardMaterial({color:c,roughness:.85});
+const tunic=std(0xc4573a), skin=std(0xd69c73), hair=std(0x3b2418), pants=std(0x4a5a63), leather=std(0x6b4326), scarf=std(0x2f8f8a), straw=std(0xd9b56c), dark=std(0x1d140f);
+const part=(g:THREE.BufferGeometry,m:THREE.Material,x:number,y:number,z:number,p:THREE.Object3D=hero)=>W.mesh(g,m,x,y,z,p);
+const ball=(r:number)=>new THREE.SphereGeometry(r,16,12), cap=(r:number,l:number)=>new THREE.CapsuleGeometry(r,l,4,10);
+const torso=part(new THREE.LatheGeometry([[0,.68],[.3,.68],[.21,.95],[.25,1.22],[.22,1.38],[.08,1.45],[0,1.45]].map(([x,y])=>new THREE.Vector2(x,y)),18),tunic,0,0,0); torso.scale.z=.72;
+part(new THREE.CylinderGeometry(.23,.23,.08,18),leather,0,.93,0).scale.z=.75;
+part(new THREE.CylinderGeometry(.07,.08,.12,10),skin,0,1.48,0);
+part(new THREE.TorusGeometry(.11,.05,8,18),scarf,0,1.44,0).rotation.x=Math.PI/2;
+part(ball(.19),skin,0,1.66,0).scale.y=1.08;
+part(ball(.205),hair,0,1.7,-.035);
+for(const x of [-.065,.065])part(ball(.024),dark,x,1.67,.178);
+part(ball(.032),skin,0,1.62,.19);
+part(new THREE.ConeGeometry(.4,.17,24),straw,0,1.92,0);
+part(new THREE.BoxGeometry(.34,.4,.19),leather,0,1.14,-.27);
+part(cap(.085,.3),scarf,0,1.4,-.28).rotation.z=Math.PI/2;
+const knees:THREE.Group[]=[], elbows:THREE.Group[]=[];
+const joint=(x:number,y:number,p:THREE.Object3D)=>{const g=new THREE.Group();g.position.set(x,y,0);p.add(g);return g;};
+const legs=[-.12,.12].map(x=>{const hip=joint(x,.74,hero);part(cap(.095,.24),pants,0,-.17,0,hip);
+  const k=joint(0,-.34,hip);knees.push(k);part(cap(.078,.24),pants,0,-.15,0,k);part(cap(.095,.12),leather,0,-.29,.05,k).rotation.x=Math.PI/2;return hip;});
+const arms=[-.29,.29].map(x=>{const s=joint(x,1.33,hero);part(cap(.075,.2),tunic,0,-.13,0,s);
+  const e=joint(0,-.29,s);elbows.push(e);part(cap(.058,.2),skin,0,-.12,0,e);part(ball(.07),skin,0,-.29,0,e);return s;});
 
 const KEY='drowned-kingdom-v1';
 const fresh=()=>({x:0,y:1,z:16,rubble:false,dial:0,gate:false,done:false,notes:[] as string[],vol:.6});
@@ -50,7 +64,12 @@ const note=(t:string)=>{if(!S.notes.includes(t)){S.notes.push(t);chime([523,784]
 const wheel=(x:number,z:number)=>{W.block(x,z,.8,.8,2.2,W.ivory);const r=W.mesh(new THREE.TorusGeometry(.7,.11,8,20),W.gold,x,2,z+.55);W.mesh(new THREE.BoxGeometry(.12,1.4,.12),W.gold,0,0,0,r);return r;};
 const dialW=wheel(-10,-6), gateW=wheel(-27,-12);
 const rubble=W.mesh(new THREE.DodecahedronGeometry(1.1),W.stone,-18,5.6,-16);
-const rope=W.mesh(new THREE.CylinderGeometry(.07,.07,4,6),W.wood,-18,3,-14.8);
+const rope=new THREE.Group(); rope.position.set(-18,0,-14.8); W.scene.add(rope);
+const hemp=new THREE.MeshStandardMaterial({color:0xe8c070,roughness:1});
+for(const s of [0,Math.PI]){const pts=Array.from({length:60},(_,i)=>new THREE.Vector3(Math.cos(i*.7+s)*.06,1.8+i*.055,Math.sin(i*.7+s)*.06));
+  W.mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),120,.06,6),hemp,0,0,0,rope);}
+W.mesh(new THREE.SphereGeometry(.17,12,10),hemp,0,1.8,0,rope);
+W.mesh(new THREE.CylinderGeometry(.07,.07,.7,8),W.wood,0,1.55,0,rope).rotation.z=Math.PI/2;
 // carved standing stones
 const slab=(x:number,y:number,z:number)=>{const s=new THREE.Shape();s.moveTo(-.55,-.7);s.lineTo(.55,-.7);s.lineTo(.48,.5);s.absarc(0,.5,.48,0,Math.PI,false);s.lineTo(-.55,-.7);
   const t=W.mesh(new THREE.ExtrudeGeometry(s,{depth:.22,bevelSize:.05,bevelThickness:.05}),W.stone,x,y,z-.11);
@@ -100,7 +119,9 @@ function step(dt:number){
   hero.position.set(S.x,S.y,S.z);
   if(f||r){hero.rotation.y=Math.atan2(dx,dz);walk+=dt*speed*2.2;}
   const sw=f||r||swim?Math.sin(walk+(swim?performance.now()/200:0))*.7:0;
-  legs.forEach((l,i)=>l.rotation.x=i?sw:-sw); arms.forEach((a,i)=>a.rotation.x=(i?-sw:sw)-(swim?1.6:0));
+  const air=!swim&&S.y>h+.1;
+  legs.forEach((l,i)=>{const a=i?sw:-sw; l.rotation.x=air?-.5*i:a; knees[i].rotation.x=air?.9:Math.max(0,a)*1.2;});
+  arms.forEach((a,i)=>{a.rotation.x=(i?-sw:sw)-(swim?1.6:air?.7:0); a.rotation.z=(i?1:-1)*.08; elbows[i].rotation.x=f||r?-.6:-.15;});
 }
 let last=performance.now(), auto=0;
 renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;
@@ -108,6 +129,7 @@ renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;
   const on=flowing();
   if(on&&!was){chime([262,330,392,523,659]);say('Water runs the old road. The cistern is filling, and the shore is turning green.',10);}was=on;
   level+=THREE.MathUtils.clamp((on?4.5:1)-level,-dt*.7,dt*.7);
+  W.tower.top=level>4?5.2:99; // no dry jump onto the tower
   W.pool.visible=level>1.05;W.pool.position.y=level;W.flows.forEach((m,i)=>m.visible=S.gate&&(i<2||(S.rubble&&(i<5||on))));
   W.blooms.visible=on;W.plants[0].color.lerp(new THREE.Color(on?0x2f9a48:0x6f8f3a),dt);W.plants[1].color.lerp(new THREE.Color(on?0x58b947:0x8fa347),dt);
   if(stream)stream.gain.value=on?.07:0;
@@ -116,7 +138,8 @@ renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;
   const d=6.5,t=new THREE.Vector3(S.x,S.y+1.5,S.z);
   cam.position.set(t.x+Math.sin(yaw)*Math.cos(pitch)*d,Math.max(t.y+Math.sin(pitch)*d,1.4),t.z+Math.cos(yaw)*Math.cos(pitch)*d);cam.lookAt(t);
   const n=near(),dir=['N','NW','W','SW','S','SE','E','NE'][((Math.round(yaw/(Math.PI/4))%8)+8)%8];
-  $('hud').textContent='Facing '+dir+(n&&!paused?'. Press E to '+n[3]:'');
+  $('hud').textContent='Facing '+dir;
+  if(!paused&&msgT<=0)$('msg').textContent=n?'Press E to '+n[3]:'';
   renderer.render(W.scene,cam);});
 title();
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&!paused)pause();});
