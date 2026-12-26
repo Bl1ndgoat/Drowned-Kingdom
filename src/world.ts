@@ -106,7 +106,20 @@ export function build() {
     if(Math.abs(o.position.x)<10&&Math.abs(o.position.z-C.z)<11) continue;
     o.rotation.y=rnd()*6.3; o.scale.setScalar(.6+rnd()*.8); o.updateMatrix(); grass.setMatrixAt(n++,o.matrix); }
   grass.receiveShadow=true; scene.add(grass);
-  const petal=new THREE.IcosahedronGeometry(.16), cols=[mat(0xff6f91),mat(0xffd23f),mat(0xb57bff)];
-  for (let i=0;i<150;i++) mesh(petal,cols[i%3],Math.sin(i*37.7)*26,1.3,Math.sin(i*11.3)*18-4,blooms);
+  // flowers in natural clumps: stem, five petals, yellow centre
+  const shape=new THREE.Shape();
+  for(let k=0;k<=60;k++){const a=k/60*Math.PI*2, r=.06+.07*Math.abs(Math.cos(a*2.5)); k?shape.lineTo(Math.cos(a)*r,Math.sin(a)*r):shape.moveTo(r,0);}
+  const petal=new THREE.ShapeGeometry(shape); petal.rotateX(-Math.PI/2);
+  const heart=new THREE.SphereGeometry(.035,8,6), stem=new THREE.CylinderGeometry(.012,.015,1,5);
+  const cols=[0xff6f91,0xfff4e0,0xb57bff].map(c=>new THREE.MeshStandardMaterial({color:c,side:THREE.DoubleSide,roughness:.8}));
+  const green=mat(0x3f7f35), yellow=mat(0xffc93c);
+  for(let c=0;c<45;){ const cx=rnd()*56-28, cz=rnd()*38-27;
+    if(Math.abs(cx)<10.5&&Math.abs(cz-C.z)<11.5) continue;
+    for(let k=0;k<7;k++){ const x=cx+(rnd()-.5)*1.6, z=cz+(rnd()-.5)*1.6, h=.25+rnd()*.25;
+      mesh(stem,green,x,1+h/2,z,blooms).scale.y=h;
+      const head=mesh(petal,cols[c%3],x,1+h,z,blooms); head.rotation.set((rnd()-.5)*.5,rnd()*6,(rnd()-.5)*.5);
+      mesh(heart,yellow,x,1.015+h,z,blooms); }
+    c++; }
+  blooms.traverse(o=>o.castShadow=false);
   blooms.visible=false; scene.add(blooms);
 }
