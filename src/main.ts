@@ -14,23 +14,39 @@ const std=(c:number)=>new THREE.MeshStandardMaterial({color:c,roughness:.85});
 const tunic=std(0xc4573a), skin=std(0xd69c73), hair=std(0x3b2418), pants=std(0x4a5a63), leather=std(0x6b4326), scarf=std(0x2f8f8a), straw=std(0xd9b56c), dark=std(0x1d140f);
 const part=(g:THREE.BufferGeometry,m:THREE.Material,x:number,y:number,z:number,p:THREE.Object3D=hero)=>W.mesh(g,m,x,y,z,p);
 const ball=(r:number)=>new THREE.SphereGeometry(r,16,12), cap=(r:number,l:number)=>new THREE.CapsuleGeometry(r,l,4,10);
-const torso=part(new THREE.LatheGeometry([[0,.68],[.3,.68],[.21,.95],[.25,1.22],[.22,1.38],[.08,1.45],[0,1.45]].map(([x,y])=>new THREE.Vector2(x,y)),18),tunic,0,0,0); torso.scale.z=.72;
-part(new THREE.CylinderGeometry(.23,.23,.08,18),leather,0,.93,0).scale.z=.75;
-part(new THREE.CylinderGeometry(.07,.08,.12,10),skin,0,1.48,0);
-part(new THREE.TorusGeometry(.11,.05,8,18),scarf,0,1.44,0).rotation.x=Math.PI/2;
-part(ball(.19),skin,0,1.66,0).scale.y=1.08;
-part(ball(.205),hair,0,1.7,-.035);
-for(const x of [-.065,.065])part(ball(.024),dark,x,1.67,.178);
-part(ball(.032),skin,0,1.62,.19);
-part(new THREE.ConeGeometry(.4,.17,24),straw,0,1.92,0);
-part(new THREE.BoxGeometry(.34,.4,.19),leather,0,1.14,-.27);
-part(cap(.085,.3),scarf,0,1.4,-.28).rotation.z=Math.PI/2;
+// smooth surface of revolution from [radius,height] points
+const turn=(pts:number[][],mat:THREE.Material,p:THREE.Object3D=hero,flat=1)=>{
+  const curve=new THREE.SplineCurve(pts.map(([x,y])=>new THREE.Vector2(x,y)));
+  const o=part(new THREE.LatheGeometry(curve.getPoints(40).map(v=>new THREE.Vector2(Math.max(0,v.x),v.y)),32),mat,0,0,0,p); o.scale.z=flat; return o;};
+// tapered limb with rounded ends, hanging from its joint
+const bone=(a:number,b:number,len:number,mat:THREE.Material,p:THREE.Object3D)=>turn([[0,-len-b],[b*.8,-len-b*.6],[b,-len],[a,0],[a*.8,a*.6],[0,a]],mat,p);
+// tunic with flared hem, neck, scarf
+turn([[0,.68],[.27,.66],[.24,.8],[.19,.94],[.22,1.1],[.26,1.26],[.2,1.39],[.09,1.45],[0,1.46]],tunic,hero,.72);
+turn([[.2,.9],[.215,.93],[.2,.965]],leather,hero,.78);
+bone(.07,.075,.12,skin,hero).position.y=1.55;
+const wrap=part(new THREE.TorusGeometry(.1,.055,16,32),scarf,0,1.43,.005); wrap.rotation.x=Math.PI/2;
+const tail=part(cap(.045,.22),scarf,.09,1.28,.19); tail.rotation.z=.15; tail.scale.z=.45;
+// head
+const smooth=(r:number,m:THREE.Material,x:number,y:number,z:number,p:THREE.Object3D=hero)=>part(new THREE.SphereGeometry(r,32,24),m,x,y,z,p);
+smooth(.18,skin,0,1.67,0).scale.set(.95,1.08,.98);
+smooth(.192,hair,0,1.71,-.03);
+for(const x of [-.062,.062]){smooth(.022,dark,x,1.675,.17);part(cap(.009,.04),hair,x,1.715,.172).rotation.z=Math.PI/2;smooth(.04,skin,x*2.8,1.65,0).scale.x=.5;}
+smooth(.028,skin,0,1.635,.178);
+turn([[0,1.84],[.16,1.83],[.39,1.795],[.4,1.81],[.3,1.83],[.17,1.87],[.1,1.99],[0,2.03]],straw);
+turn([[.172,1.855],[.168,1.885],[.155,1.91]],leather);
+// rounded satchel, straps, bedroll
+const pack=part(cap(.15,.14),leather,0,1.13,-.25); pack.scale.set(1.15,1,.7);
+for(const x of [-.13,.13]){const s=part(new THREE.TorusGeometry(.17,.022,8,32),leather,x,1.21,-.02);s.rotation.y=Math.PI/2;s.scale.set(1.1,1.25,1);}
+part(cap(.082,.3),scarf,0,1.39,-.27).rotation.z=Math.PI/2;
+// jointed limbs
 const knees:THREE.Group[]=[], elbows:THREE.Group[]=[];
 const joint=(x:number,y:number,p:THREE.Object3D)=>{const g=new THREE.Group();g.position.set(x,y,0);p.add(g);return g;};
-const legs=[-.12,.12].map(x=>{const hip=joint(x,.74,hero);part(cap(.095,.24),pants,0,-.17,0,hip);
-  const k=joint(0,-.34,hip);knees.push(k);part(cap(.078,.24),pants,0,-.15,0,k);part(cap(.095,.12),leather,0,-.29,.05,k).rotation.x=Math.PI/2;return hip;});
-const arms=[-.29,.29].map(x=>{const s=joint(x,1.33,hero);part(cap(.075,.2),tunic,0,-.13,0,s);
-  const e=joint(0,-.29,s);elbows.push(e);part(cap(.058,.2),skin,0,-.12,0,e);part(ball(.07),skin,0,-.29,0,e);return s;});
+const legs=[-.11,.11].map(x=>{const hip=joint(x,.74,hero);bone(.11,.08,.34,pants,hip);
+  const k=joint(0,-.34,hip);knees.push(k);bone(.08,.065,.26,pants,k);bone(.092,.085,.12,leather,k).position.y=-.2;
+  const toe=smooth(.09,leather,0,-.33,.055,k);toe.scale.set(1,.65,1.6);return hip;});
+const arms=[-.27,.27].map(x=>{const s=joint(x,1.31,hero);bone(.09,.06,.28,tunic,s);
+  const e=joint(0,-.29,s);elbows.push(e);bone(.058,.042,.23,skin,e);
+  smooth(.058,skin,0,-.29,0,e).scale.set(.8,1.15,1);smooth(.025,skin,x<0?.045:-.045,-.27,.03,e);return s;});
 
 const KEY='drowned-kingdom-v1';
 const fresh=()=>({x:0,y:1,z:16,rubble:false,dial:0,gate:false,done:false,notes:[] as string[],vol:.6});
