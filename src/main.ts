@@ -150,7 +150,7 @@ renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;
   W.blooms.visible=on;W.plants[0].color.lerp(new THREE.Color(on?0x2f9a48:0x6f8f3a),dt);W.plants[1].color.lerp(new THREE.Color(on?0x58b947:0x8fa347),dt);
   if(stream)stream.gain.value=on?.07:0;
   dialW.rotation.z=S.dial*2.1;gateW.rotation.z=S.gate?1.6:0;rubble.position.z=S.rubble?-13.4:-16;rubble.position.y=S.rubble?1.8:5.6;rope.visible=!S.rubble;
-  W.sea.position.y=Math.sin(now/1100)*.06-.05;
+  W.sea.position.y=Math.sin(now/1100)*.06-.05; W.animate(now/1000);
   const d=6.5,t=new THREE.Vector3(S.x,S.y+1.5,S.z);
   cam.position.set(t.x+Math.sin(yaw)*Math.cos(pitch)*d,Math.max(t.y+Math.sin(pitch)*d,1.4),t.z+Math.cos(yaw)*Math.cos(pitch)*d);cam.lookAt(t);
   const n=near(),dir=['N','NW','W','SW','S','SE','E','NE'][((Math.round(yaw/(Math.PI/4))%8)+8)%8];
