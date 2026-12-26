@@ -59,13 +59,19 @@ function ripples(base:string,rx:number,ry:number){
 const wet=(map:THREE.Texture,opacity:number)=>new THREE.MeshStandardMaterial({map,transparent:true,opacity,roughness:.08,metalness:.25,emissive:0x06343c,side:THREE.DoubleSide});
 const flowTex=ripples('#2aa9bd',2,1), poolTex=ripples('#1b93aa',4,4), seaTex=ripples('#1ea9b0',90,90);
 const foam=new THREE.Group();
+export let endGate: THREE.Mesh, backed: THREE.Mesh;
 export function animate(t:number){
   flowTex.offset.x=-t*.7; poolTex.offset.set(t*.03,t*.05); seaTex.offset.set(t*.01,t*.02);
   const p=pool.geometry.attributes.position;
   for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i); p.setZ(i,Math.sin(x*1.3+t*2)*.05+Math.cos(y*1.7+t*1.6)*.05);}
   p.needsUpdate=true; pool.geometry.computeVertexNormals();
+  // the waterfall ends at the pool surface, so none of it shows underwater
+  const bottom=(pool.visible?pool.position.y:1)-.06, drop=5.4-bottom, reach=1.1*Math.sqrt(drop/4.4);
+  const fg=(flows[5] as THREE.Mesh).geometry as THREE.PlaneGeometry, q=fg.attributes.position, uv=fg.attributes.uv;
+  for(let i=0;i<q.count;i++){const s=uv.getX(i), v=uv.getY(i)-.5; q.setXYZ(i,-7.7+s*reach,5.4-s*s*drop,C.z+v*(1.45+s*.3));}
+  q.needsUpdate=true; fg.computeVertexNormals(); fg.computeBoundingSphere();
   foam.visible=flows[5]?.visible; foam.position.y=Math.max(pool.visible?pool.position.y:1,1)+.05;
-  foam.children.forEach((f,i)=>{const k=(t*.8+i/8)%1; f.position.set(-6.7+Math.cos(i*2.4)*k*.8,Math.sin(k*3.14)*.3,C.z+Math.sin(i*2.4)*k*.9); f.scale.setScalar(1-k*.7);});
+  foam.children.forEach((f,i)=>{const k=(t*.8+i/8)%1; f.position.set(-7.7+reach+Math.cos(i*2.4)*k*.8,Math.sin(k*3.14)*.3,C.z+Math.sin(i*2.4)*k*.9); f.scale.setScalar(1-k*.7);});
 }
 
 export function build() {
@@ -99,6 +105,10 @@ export function build() {
   for (let i=0;i<5;i++) { const x=-28.4+i*4.6; mesh(new THREE.BoxGeometry(4.6,.25,1.95),stone,x,5,C.z);
     for (const s of [-.85,.85]) { mesh(new THREE.BoxGeometry(4.6,.55,.25),stone,x,5.38,C.z+s); mesh(new THREE.BoxGeometry(4.6,.1,.36),ivory,x,5.7,C.z+s); }
     const f=mesh(new THREE.BoxGeometry(4.6,.28,1.45),water,x,5.26,C.z); f.visible=false; f.castShadow=false; flows.push(f); }
+  endGate=mesh(new THREE.BoxGeometry(.22,.75,1.5),wood,-7.62,5.45,C.z); // holds the water until diverted
+  for(const s of [-.88,.88]) mesh(new THREE.BoxGeometry(.32,1.8,.26),ivory,-7.62,5.9,C.z+s);
+  mesh(new THREE.BoxGeometry(.36,.2,2.1),ivory,-7.62,6.9,C.z);
+  backed=mesh(new THREE.BoxGeometry(2.7,.28,1.45),water,-20.15,5.26,C.z); backed.visible=false; backed.castShadow=false; // pools behind the rock
   mesh(new THREE.BoxGeometry(1,1.5,2.4),ivory,-31.2,5.5,C.z); // spring house closes the far end
   const sheet=new THREE.PlaneGeometry(1,1,16,6), sp=sheet.attributes.position;
   for(let i=0;i<sp.count;i++){const t=sp.getX(i)+.5, v=sp.getY(i); sp.setXYZ(i,-7.7+t*1.1,5.4-t*t*4.4,C.z+v*(1.45+t*.5));}
