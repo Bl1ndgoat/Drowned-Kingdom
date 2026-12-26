@@ -19,13 +19,37 @@ sea.rotation.x = -Math.PI/2; sea.castShadow = false;
 export const pool = mesh(new THREE.PlaneGeometry(16,16), sea.material as THREE.Material, C.x,1.02,C.z);
 pool.rotation.x = -Math.PI/2; pool.visible = false;
 export const flows: THREE.Mesh[] = [];
-export const plants: THREE.MeshStandardMaterial[] = [mat(0x8d8a4a), mat(0x8a7c48)];
+export const plants: THREE.MeshStandardMaterial[] = [mat(0x6f8f3a), mat(0x8fa347)];
 export const blooms = new THREE.Group();
 
+let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+// visual rock shell over an (unchanged) collision box
+function rock(o:THREE.Mesh,w:number,h:number,d:number) {
+  const g=new THREE.BoxGeometry(w,h,d,4,7,4), p=g.attributes.position, col:number[]=[], c=new THREE.Color();
+  const n=(a:number,b:number,e:number)=>{const s=Math.sin(a*12.9+b*78.2+e*37.7)*43758.5;return s-Math.floor(s)-.5;};
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    p.setXYZ(i,x+n(x,y,z)*1.8,y+n(y,z,x)*.9,z+n(z,x,y)*1.8);
+    if(y>h/2-.1)c.set(0x5d8c3c); else c.set([0xb89568,0xa17f5a,0xc6a677][Math.abs(Math.round(y*.8))%3]);
+    col.push(c.r,c.g,c.b);}
+  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3)); g.computeVertexNormals(); o.geometry=g;
+  o.material=new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:1});
+}
+function sky() {
+  const m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,
+    vertexShader:'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`varying vec3 v;
+    float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+    float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+    void main(){float y=max(v.y,0.);vec3 c=mix(vec3(.98,.87,.66),vec3(.22,.55,.9),pow(y,.45));
+    vec2 p=v.xz/(y+.18)*2.;float d=n(p)*.55+n(p*2.3)*.3+n(p*5.1)*.15;
+    c=mix(c,vec3(1.,.97,.92),smoothstep(.52,.75,d)*smoothstep(.02,.2,y));gl_FragColor=vec4(c,1.);}`});
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(400,32,16),m));
+}
+
 export function build() {
-  scene.background = new THREE.Color(0x8fd0f0); scene.fog = new THREE.Fog(0xbfe3ee,70,220);
-  scene.add(new THREE.HemisphereLight(0xcfeaff,0x6b7a3a,1.3));
-  const sun = new THREE.DirectionalLight(0xffe2ae,2.4); sun.position.set(25,40,20); sun.castShadow = true;
+  sky(); scene.fog = new THREE.Fog(0xf0dfb8,60,200);
+  scene.add(new THREE.HemisphereLight(0xd6efff,0xa89a5c,1.6));
+  const sun = new THREE.DirectionalLight(0xffd998,2.8); sun.position.set(25,40,20); sun.castShadow = true;
   Object.assign(sun.shadow.camera,{left:-50,right:50,top:50,bottom:-50}); sun.shadow.mapSize.set(2048,2048); scene.add(sun);
   // terrain
   const g = new THREE.PlaneGeometry(90,100,90,100); g.rotateX(-Math.PI/2);
@@ -35,8 +59,9 @@ export function build() {
   g.setAttribute('color', new THREE.Float32BufferAttribute(col,3)); g.computeVertexNormals();
   mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),0,0,0);
   // cliffs enclosing the cove
-  for (let i=-40;i<=40;i+=8) block(i,-36,8.5,6,9+Math.abs(Math.sin(i))*5,mat(0x9c8466));
-  for (let z=-30;z<=30;z+=8) for (const x of [-34,34]) block(x,z,6,8.5,8+Math.abs(Math.cos(z))*4,mat(0x9c8466));
+  const cliff=(x:number,z:number,w:number,d:number,h:number)=>rock(block(x,z,w,d,h),w,h,d);
+  for (let i=-40;i<=40;i+=8) cliff(i,-36,9,6,9+Math.abs(Math.sin(i))*5);
+  for (let z=-30;z<=30;z+=8) for (const x of [-34,34]) cliff(x,z,6,9,8+Math.abs(Math.cos(z))*4);
   // cistern walls, stairs and tower
   block(C.x,C.z-8.5,18,1,4.6); block(C.x,C.z+8.5,18,1,4.6); block(C.x-8.5,C.z,1,16,4.6); block(C.x+8.5,C.z,1,16,4.6);
   for (let i=0;i<8;i++) { const top=1.45+i*.45;
@@ -51,17 +76,33 @@ export function build() {
   for (let i=0;i<5;i++) { const x=-28.4+i*4.6; mesh(new THREE.BoxGeometry(4.6,.25,1.9),stone,x,5,C.z);
     const f=mesh(new THREE.BoxGeometry(4.6,.15,1.2),water,x,5.2,C.z); f.visible=false; flows.push(f); }
   const fall=mesh(new THREE.BoxGeometry(.4,4.2,1.2),water,-7.7,3,C.z); fall.visible=false; flows.push(fall);
-  // ruins
-  for (let i=0;i<14;i++) { const x=(i%2?-1:1)*(13+(i*7)%15), z=12-(i*5)%34;
-    if (Math.abs(z-C.z)>3) block(x,z,1.2,1.2,2+(i%4),i%3?stone:ivory); }
-  // vegetation
-  const leaf=new THREE.ConeGeometry(.45,2.6,5), tuft=new THREE.ConeGeometry(.18,.6,4);
-  for (let i=0;i<45;i++) { const x=(i%2?-1:1)*(11+(i*13)%19), z=14-(i*11)%44;
+  // ruins: weathered pillars with capitals and fallen pieces
+  for (let i=0;i<14;i++) { const x=(i%2?-1:1)*(13+(i*7)%15), z=12-(i*5)%34, h=2+(i%4), m=i%3?stone:ivory;
+    if (Math.abs(z-C.z)<=3) continue;
+    block(x,z,1.2,1.2,h,m).geometry=new THREE.CylinderGeometry(.5,.62,h,10);
+    mesh(new THREE.BoxGeometry(1.4,.25,1.4),m,x,h,z); mesh(new THREE.BoxGeometry(1.5,.3,1.5),m,x,1.15,z);
+    mesh(new THREE.DodecahedronGeometry(.45),m,x+1.2,1.25,z+.6); }
+  // palms: curved trunks, drooping fronds
+  const frond=new THREE.PlaneGeometry(3.2,.9,8,1), fp=frond.attributes.position;
+  for(let i=0;i<fp.count;i++){const t=(fp.getX(i)+1.6)/3.2; fp.setXYZ(i,t*3.2,Math.sin(t*2.6)*.8-t*t*.9,fp.getY(i)*Math.sin(Math.PI*(t*.9+.05)));}
+  frond.computeVertexNormals(); plants[0].side=plants[1].side=THREE.DoubleSide;
+  for (let i=0;i<46;i++) { const x=(rnd()<.5?-1:1)*(11+rnd()*19), z=12-rnd()*40;
     if (Math.abs(z-C.z)<3) continue;
-    mesh(new THREE.CylinderGeometry(.15,.3,4,6),wood,x,3,z);
-    for (let k=0;k<7;k++){ const l=mesh(leaf,plants[0],x+Math.cos(k*.9)*1.1,5,z+Math.sin(k*.9)*1.1); l.rotation.set(Math.sin(k*.9)*1.9,0,-Math.cos(k*.9)*1.9); } }
-  const grass=new THREE.InstancedMesh(tuft,plants[1],900), m=new THREE.Matrix4();
-  for (let i=0;i<900;i++) grass.setMatrixAt(i,m.makeTranslation(Math.sin(i*12.9)*30,1.25,Math.sin(i*78.2)*22-9)); scene.add(grass);
+    const h=3.5+rnd()*2.5, lx=(rnd()-.5)*2, lz=(rnd()-.5)*2;
+    const path=new THREE.QuadraticBezierCurve3(new THREE.Vector3(0,0,0),new THREE.Vector3(0,h*.6,0),new THREE.Vector3(lx,h,lz));
+    mesh(new THREE.TubeGeometry(path,8,.2,7),wood,x,1,z);
+    for (let k=0;k<9;k++){ const l=mesh(frond,plants[0],x+lx,1+h,z+lz); l.rotation.set(0,k*.7+rnd()*.3,(k%3)*.18); l.scale.setScalar(.8+rnd()*.4); } }
+  // grass: clumps of thin curved blades
+  const pos:number[]=[];
+  for(let b=0;b<9;b++){const a=b*2.4, r=.04+b*.025, x=Math.cos(a)*r, z=Math.sin(a)*r, h=.25+(b%4)*.09;
+    pos.push(x-.035,0,z, x+.035,0,z, x*2.6,h,z*2.6);}
+  const tuft=new THREE.BufferGeometry(); tuft.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  tuft.setAttribute('normal',new THREE.Float32BufferAttribute(pos.map((_,i)=>i%3===1?1:0),3));
+  const grass=new THREE.InstancedMesh(tuft,plants[1],3500), o=new THREE.Object3D(); let n=0;
+  while(n<3500){ o.position.set(rnd()*60-30,1,rnd()*43-30);
+    if(Math.abs(o.position.x)<10&&Math.abs(o.position.z-C.z)<11) continue;
+    o.rotation.y=rnd()*6.3; o.scale.setScalar(.6+rnd()*.8); o.updateMatrix(); grass.setMatrixAt(n++,o.matrix); }
+  grass.receiveShadow=true; scene.add(grass);
   const petal=new THREE.IcosahedronGeometry(.16), cols=[mat(0xff6f91),mat(0xffd23f),mat(0xb57bff)];
   for (let i=0;i<150;i++) mesh(petal,cols[i%3],Math.sin(i*37.7)*26,1.3,Math.sin(i*11.3)*18-4,blooms);
   blooms.visible=false; scene.add(blooms);
