@@ -51,7 +51,11 @@ const wheel=(x:number,z:number)=>{W.block(x,z,.8,.8,2.2,W.ivory);const r=W.mesh(
 const dialW=wheel(-10,-6), gateW=wheel(-27,-12);
 const rubble=W.mesh(new THREE.DodecahedronGeometry(1.1),W.stone,-18,5.6,-16);
 const rope=W.mesh(new THREE.CylinderGeometry(.07,.07,4,6),W.wood,-18,3,-14.8);
-const slab=(x:number,y:number,z:number)=>W.mesh(new THREE.BoxGeometry(1,1.4,.25),W.gold,x,y,z);
+// carved standing stones
+const slab=(x:number,y:number,z:number)=>{const s=new THREE.Shape();s.moveTo(-.55,-.7);s.lineTo(.55,-.7);s.lineTo(.48,.5);s.absarc(0,.5,.48,0,Math.PI,false);s.lineTo(-.55,-.7);
+  const t=W.mesh(new THREE.ExtrudeGeometry(s,{depth:.22,bevelSize:.05,bevelThickness:.05}),W.stone,x,y,z-.11);
+  for(const r of [.12,.25])W.mesh(new THREE.TorusGeometry(r,.025,6,24),W.gold,0,.4,.28,t);
+  for(let i=0;i<3;i++)W.mesh(new THREE.BoxGeometry(.6-i*.1,.05,.04),W.wood,0,-.02-i*.18,.28,t);};
 slab(5,1.7,9);slab(14,1.7,-4);slab(0,5.9,-16);
 const names=['open sea','gardens','cistern'];
 const items:[number,number,number,string,()=>void][]=[
@@ -105,7 +109,7 @@ renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;
   if(on&&!was){chime([262,330,392,523,659]);say('Water runs the old road. The cistern is filling, and the shore is turning green.',10);}was=on;
   level+=THREE.MathUtils.clamp((on?4.5:1)-level,-dt*.7,dt*.7);
   W.pool.visible=level>1.05;W.pool.position.y=level;W.flows.forEach((m,i)=>m.visible=S.gate&&(i<2||(S.rubble&&(i<5||on))));
-  W.blooms.visible=on;W.plants[0].color.lerp(new THREE.Color(on?0x2f9a48:0x8d8a4a),dt);W.plants[1].color.lerp(new THREE.Color(on?0x58b947:0x8a7c48),dt);
+  W.blooms.visible=on;W.plants[0].color.lerp(new THREE.Color(on?0x2f9a48:0x6f8f3a),dt);W.plants[1].color.lerp(new THREE.Color(on?0x58b947:0x8fa347),dt);
   if(stream)stream.gain.value=on?.07:0;
   dialW.rotation.z=S.dial*2.1;gateW.rotation.z=S.gate?1.6:0;rubble.position.z=S.rubble?-13.4:-16;rubble.position.y=S.rubble?1.8:5.6;rope.visible=!S.rubble;
   W.sea.position.y=Math.sin(now/1100)*.06-.05;
