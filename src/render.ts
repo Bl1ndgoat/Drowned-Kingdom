@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import * as W from './world';
 
 // Stage 1: image-based sky lighting, soft shadows that follow the player, sharper output.
 export function enhance(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
@@ -22,8 +23,8 @@ export function enhance(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
   scene.environmentIntensity = .4;
   pmrem.dispose();
 
-  hemi.color.set(0xbfe0ff); hemi.groundColor.set(0xb08a55); hemi.intensity = .5;
-  sun.color.set(0xffdfa6); sun.intensity = 3.1;
+  hemi.color.set(0xbfe0ff); hemi.groundColor.set(0xa8a078); hemi.intensity = .75;
+  sun.color.set(0xffe9c4); sun.intensity = 3.1;
   scene.fog = new THREE.Fog(0xc4d8d8, 70, 230);
 
   // a tighter shadow area gives much finer detail; it travels with the player
@@ -51,6 +52,9 @@ export function enhance(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
     for (const axis of [right, up]) { const d = p.dot(axis); p.addScaledVector(axis, Math.round(d / texel) * texel - d); }
     sun.target.position.copy(p); sun.position.copy(p).addScaledVector(dir, 60);
     blob.position.set(pos.x, floor + .03, pos.z);
+    // no contact shadow on a bed that is under water
+    const inPool = Math.abs(pos.x - W.C.x) < 8 && Math.abs(pos.z - W.C.z) < 8 && W.pool.visible && W.pool.position.y > floor + .1;
+    blob.visible = floor > -.02 && !inPool;
     (blob.material as THREE.MeshBasicMaterial).opacity = THREE.MathUtils.clamp(1 - (pos.y - floor) / 2, 0, 1);
 
     // if the first seconds run slowly, lower the cost once
