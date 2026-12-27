@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as W from './world';
+import { atmosphere } from './atmosphere';
 import { enhance } from './render';
 import { dress } from './materials';
 import { enliven } from './living';
@@ -12,6 +13,7 @@ const cam = new THREE.PerspectiveCamera(60,1,.1,500);
 const resize=()=>{renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();};
 addEventListener('resize',resize); resize(); W.build(); dress(); enliven();
 const light=enhance(renderer,W.scene);
+const post=atmosphere(renderer,W.scene,cam);
 W.plants[0].emissive.set(0x132a06); // sun showing through palm leaves
 
 const wanderer=createWanderer(); const hero=wanderer.hero; W.scene.add(hero);
@@ -142,7 +144,7 @@ renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;
   $('hud').textContent='Facing '+dir;
   if(!paused&&msgT<=0)$('msg').textContent=n?'Press E to '+n[3]:'';
   light(S,floor(),dt);
-  renderer.render(W.scene,cam);});
+  post();});
 if(blocked(S.x,S.z)){S.x=0;S.y=1;S.z=16;} // an old save inside a newly solid object
 title();
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&!paused)pause();});
