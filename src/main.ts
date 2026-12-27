@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as W from './world';
+import { enhance } from './render';
 import { createWanderer } from './character';
 const $ = (id:string)=>document.getElementById(id)!;
 const renderer = new THREE.WebGLRenderer({antialias:true});
@@ -8,6 +9,8 @@ document.body.prepend(renderer.domElement);
 const cam = new THREE.PerspectiveCamera(60,1,.1,500);
 const resize=()=>{renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();};
 addEventListener('resize',resize); resize(); W.build();
+const light=enhance(renderer,W.scene);
+W.plants[0].emissive.set(0x132a06); // sun showing through palm leaves
 
 const wanderer=createWanderer(); const hero=wanderer.hero; W.scene.add(hero);
 
@@ -136,6 +139,7 @@ renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;
   const n=near(),dir=['N','NW','W','SW','S','SE','E','NE'][((Math.round(yaw/(Math.PI/4))%8)+8)%8];
   $('hud').textContent='Facing '+dir;
   if(!paused&&msgT<=0)$('msg').textContent=n?'Press E to '+n[3]:'';
+  light(S,floor(),dt);
   renderer.render(W.scene,cam);});
 if(blocked(S.x,S.z)){S.x=0;S.y=1;S.z=16;} // an old save inside a newly solid object
 title();
