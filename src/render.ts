@@ -6,7 +6,7 @@ export function enhance(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
   renderer.setPixelRatio(ratio);
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMappingExposure = .98;
+  renderer.toneMappingExposure = .92;
 
   const sun = scene.children.find(o => o instanceof THREE.DirectionalLight) as THREE.DirectionalLight;
   const hemi = scene.children.find(o => o instanceof THREE.HemisphereLight) as THREE.HemisphereLight;
@@ -19,12 +19,12 @@ export function enhance(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
   ground.rotation.x = -Math.PI / 2; ground.position.y = -3; env.add(ground);
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(env, .02, .1, 1000).texture;
-  scene.environmentIntensity = .55;
+  scene.environmentIntensity = .4;
   pmrem.dispose();
 
-  hemi.color.set(0xbfe0ff); hemi.groundColor.set(0xb08a55); hemi.intensity = .65;
+  hemi.color.set(0xbfe0ff); hemi.groundColor.set(0xb08a55); hemi.intensity = .5;
   sun.color.set(0xffdfa6); sun.intensity = 3.1;
-  scene.fog = new THREE.Fog(0xd9dfce, 45, 190);
+  scene.fog = new THREE.Fog(0xc4d8d8, 70, 230);
 
   // a tighter shadow area gives much finer detail; it travels with the player
   const HALF = 34, offset = new THREE.Vector3(28, 36, 18);
