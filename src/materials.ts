@@ -22,9 +22,9 @@ function paint(shade:(u:number,v:number)=>number){
 }
 const masonry=paint((u,v)=>{const row=Math.floor(v*4), bu=(u*3+(row%2)*.5)%3, bv=(v*4)%1, fu=bu%1;
   const wob=(fbm(u,v,16)-.5)*.05, edge=Math.min(Math.min(fu,1-fu)/3,Math.min(bv,1-bv)/4)+wob*.15;
-  const crack=Math.abs(fbm(u+.37,v+.11,6)-.5)<.008?.22:0;
+  const crack=Math.abs(fbm(u+.37,v+.11,6)-.5)<.006?.07:0;
   return edge<.008?.22:.42+hash(Math.floor(bu),row)*.2+(fbm(u,v,8)-.5)*.45-crack+Math.min(edge,.03)*3;});
-const rock=paint((u,v)=>.5+(fbm(u,v,4)-.5)*.9+Math.sin((v*7+fbm(u,v,3)*.9)*Math.PI*2)*.09-(Math.abs(fbm(u+.5,v,5)-.5)<.014?.2:0));
+const rock=paint((u,v)=>.5+(fbm(u,v,4)-.5)*.9+Math.sin((v*7+fbm(u,v,3)*.9)*Math.PI*2)*.09-(Math.abs(fbm(u+.5,v,5)-.5)<.01?.05:0));
 const grain=paint((u,v)=>.5+(fbm(u,v,32)-.5)*.5+Math.sin((v*9+fbm(u,v,4)*2)*Math.PI*2)*.07+(noise(u*48,v*48,5,48)>.8?.22:0));
 
 const WORLD_VERTEX=`#include <worldpos_vertex>
@@ -34,9 +34,10 @@ const WORLD_VERTEX=`#include <worldpos_vertex>
   #endif
   vWp=(modelMatrix*wp).xyz; vWn=normalize(mat3(modelMatrix)*wn);`;
 const BUMP=`#include <normal_fragment_maps>
-  vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx);
-  float det=dot(sx,r1);
-  normal=normalize(abs(det)*normal-sign(det)*(dFdx(height)*r1+dFdy(height)*r2)*bump);`;
+  float e=.045;
+  vec3 grad=(vec3(heightAt(vWp+vec3(e,0.,0.)),heightAt(vWp+vec3(0.,e,0.)),heightAt(vWp+vec3(0.,0.,e)))-heightAt(vWp))/e;
+  grad-=vWn*dot(grad,vWn);
+  normal=normalize(normal-mat3(viewMatrix)*grad*bump);`;
 function patch(m:THREE.MeshStandardMaterial,uniforms:Record<string,{value:unknown}>,head:string,body:string,key:string){
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,uniforms);
     s.vertexShader='varying vec3 vWp; varying vec3 vWn;\n'+s.vertexShader.replace('#include <worldpos_vertex>',WORLD_VERTEX);
@@ -47,9 +48,10 @@ function patch(m:THREE.MeshStandardMaterial,uniforms:Record<string,{value:unknow
 // texture projected from three sides, so no shape needs UVs
 function surface(m:THREE.MeshStandardMaterial,map:THREE.Texture,scale:number,bump:number,moss:number){
   patch(m,{map3:{value:map},scale:{value:scale},bump:{value:bump},moss:{value:moss},mossColor:{value:new THREE.Color(0x4f7a2a)}},
-  `uniform sampler2D map3; uniform float scale,bump,moss; uniform vec3 mossColor;\n`,
-  `vec3 b=pow(abs(vWn),vec3(4.)); b/=b.x+b.y+b.z; vec3 q=vWp*scale;
-  float height=texture2D(map3,q.zy).r*b.x+texture2D(map3,q.xz).r*b.y+texture2D(map3,q.xy).r*b.z;
+  `uniform sampler2D map3; uniform float scale,bump,moss; uniform vec3 mossColor;
+  float heightAt(vec3 p){ vec3 b=pow(abs(vWn),vec3(4.)); b/=b.x+b.y+b.z; vec3 q=p*scale;
+    return texture2D(map3,q.zy).r*b.x+texture2D(map3,q.xz).r*b.y+texture2D(map3,q.xy).r*b.z; }\n`,
+  `float height=heightAt(vWp);
   diffuseColor.rgb*=.45+height*1.1;
   float patchy=texture2D(map3,vWp.xz*.047+vWp.y*.031).r;
   float green=smoothstep(.5,.72,patchy)*(smoothstep(.6,.95,vWn.y)*.8+(1.-smoothstep(1.,2.4,vWp.y)));
@@ -59,7 +61,8 @@ function groundMaterial(){
   const m=new THREE.MeshStandardMaterial({roughness:1});
   const c=(h:number)=>({value:new THREE.Color(h)}), turfU=c(0x80843a), lushU=c(0xa39648);
   patch(m,{grain:{value:grain},blotch:{value:rock},bump:{value:.025},sand:c(0xd9b678),wet:c(0xa8854f),turf:turfU,lush:lushU,soil:c(0x8c6a3c)},
-  `uniform sampler2D grain,blotch; uniform float bump; uniform vec3 sand,wet,turf,lush,soil;\n`,
+  `uniform sampler2D grain,blotch; uniform float bump; uniform vec3 sand,wet,turf,lush,soil;
+  float heightAt(vec3 p){ return texture2D(grain,p.xz*.34).r; }\n`,
   `float big=texture2D(blotch,vWp.xz*.035).r, mid=texture2D(blotch,vWp.xz*.13).r, fine=texture2D(grain,vWp.xz*.34).r;
   float height=fine;
   vec3 grassy=mix(turf,lush,smoothstep(.3,.7,big));
@@ -90,6 +93,10 @@ function cliff(w:number,h:number,d:number,at:THREE.Vector3){
 }
 
 export function dress(){
+  // palm leaves dissolve when they come between the camera and the wanderer
+  W.plants[0].onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <clipping_planes_fragment>',
+    '#include <clipping_planes_fragment>\n if(length(vViewPosition)<mix(3.5,5.5,fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453))) discard;');};
+  W.plants[0].customProgramCacheKey=()=>'frond';
   surface(W.stone,masonry,.34,.09,.8); surface(W.ivory,masonry,.42,.07,.55);
   W.stone.flatShading=W.ivory.flatShading=false; W.stone.color.set(0xcfae77); W.ivory.color.set(0xe3d3ad);
   const cliffMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1});
