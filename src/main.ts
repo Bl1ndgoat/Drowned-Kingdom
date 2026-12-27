@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as W from './world';
 import { enhance } from './render';
 import { dress } from './materials';
+import { enliven } from './living';
 import { createWanderer } from './character';
 const $ = (id:string)=>document.getElementById(id)!;
 const renderer = new THREE.WebGLRenderer({antialias:true});
@@ -9,7 +10,7 @@ renderer.shadowMap.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMa
 document.body.prepend(renderer.domElement);
 const cam = new THREE.PerspectiveCamera(60,1,.1,500);
 const resize=()=>{renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();};
-addEventListener('resize',resize); resize(); W.build(); dress();
+addEventListener('resize',resize); resize(); W.build(); dress(); enliven();
 const light=enhance(renderer,W.scene);
 W.plants[0].emissive.set(0x132a06); // sun showing through palm leaves
 
