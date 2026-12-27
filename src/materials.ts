@@ -24,7 +24,7 @@ const masonry=paint((u,v)=>{const row=Math.floor(v*4), bu=(u*3+(row%2)*.5)%3, bv
   const wob=(fbm(u,v,16)-.5)*.05, edge=Math.min(Math.min(fu,1-fu)/3,Math.min(bv,1-bv)/4)+wob*.15;
   const crack=Math.abs(fbm(u+.37,v+.11,6)-.5)<.006?.07:0;
   return edge<.008?.22:.42+hash(Math.floor(bu),row)*.2+(fbm(u,v,8)-.5)*.45-crack+Math.min(edge,.03)*3;});
-const rock=paint((u,v)=>.5+(fbm(u,v,4)-.5)*.9+Math.sin((v*7+fbm(u,v,3)*.9)*Math.PI*2)*.09-(Math.abs(fbm(u+.5,v,5)-.5)<.01?.05:0));
+const rock=paint((u,v)=>.5+(fbm(u,v,4)-.5)*.9+Math.sin((v*7+fbm(u,v,3)*.9)*Math.PI*2)*.09);
 const grain=paint((u,v)=>.5+(fbm(u,v,32)-.5)*.5+Math.sin((v*9+fbm(u,v,4)*2)*Math.PI*2)*.07+(noise(u*48,v*48,5,48)>.8?.22:0));
 
 const WORLD_VERTEX=`#include <worldpos_vertex>
